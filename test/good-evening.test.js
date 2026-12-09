@@ -45,7 +45,7 @@ before(async ()=>{
       assert.fail(`the server exited with code ${child.exitCode} before becoming ready: ${stderr}`);
     }
     bannerSeen = stdout.includes(READY_LINE);
-    probeAnswered = await request('/').then(()=>true,()=>false);
+    probeAnswered = await request('/').then(async (response)=>{ await response.text(); return true; },()=>false).catch(()=>false);
     if (bannerSeen && probeAnswered) return;
     await sleep(READY_INTERVAL_MS);
   }
@@ -61,7 +61,7 @@ after(async ()=>{
 
 test('GET /good-evening returns 200 with the 12-byte plain-text body', async ()=>{
   // The branch matches the request target only, so every method on the new path receives the same 12-byte plain-text answer; a method test added to the branch would fail here.
-  for (const method of ['GET','POST']) {
+  for (const method of ['GET','POST','PUT']) {
     const response = await request(NEW_PATH,{ method });
     assert.deepStrictEqual([response.status,response.headers.get('content-type'),response.headers.get('content-length'),await response.text()],[200,NEW_CONTENT_TYPE,NEW_LENGTH,NEW_BODY],`${method} ${NEW_PATH}`);
   }
@@ -78,11 +78,12 @@ test('every other request target keeps the preserved response', async ()=>{
   }
   const head = await request(PRESERVED_PATH,{ method: 'HEAD' });
   assert.deepStrictEqual([head.status,head.headers.get('content-length'),await head.text()],[200,null,''],'HEAD /hello-world');
-  // Runtime-drift guard: 'Connection: close' and the absent Content-Length over HTTP/1.0 are Node's framing decisions, so a failure here is triaged as a Node upgrade, not a fault of the new branch.
+  // Runtime-drift guard: 'Connection: close' and the absent Content-Length and Keep-Alive headers over HTTP/1.0 are Node's framing decisions, so a failure here is triaged as a Node upgrade, not a fault of the new branch.
   const raw = await rawRequest(`GET ${PRESERVED_PATH} HTTP/1.0\r\nHost: ${SERVER_HOST}\r\n\r\n`);
   assert.match(raw,/^HTTP\/1\.[01] 200/);
   assert.match(raw,/\r\nConnection: close\r\n/i);
   assert.doesNotMatch(raw,/\r\nContent-Length:/i);
+  assert.doesNotMatch(raw,/\r\nKeep-Alive/i);
   assert.ok(raw.endsWith(PRESERVED_BODY),`expected the preserved body at the end of ${JSON.stringify(raw)}`);
 });
 test('the server starts with one banner and no stderr output', ()=>{

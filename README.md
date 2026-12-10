@@ -4,8 +4,8 @@ A minimal Node.js HTTP server: a `Hello, World` smoke-test fixture with no domai
 
 Run it with `node server.js`.
 
-No package manifest exists, so there is no `npm start` and nothing to install; the only dependency is Node's built-in `http` module, loaded with CommonJS `require`.
+`npm install` installs the one dependency, Express 4, declared in `package.json`; the code loads it with CommonJS `require` and there is no `npm start` script.
 
-On start it binds TCP port 3000 on all interfaces and logs `Server running at http://127.0.0.1:3000/` once; the port is hardcoded, so no environment variable or argument changes it.
+On start it binds TCP port 3000 on all interfaces, or the port in the `PORT` environment variable when that is set, and logs `Server running at http://127.0.0.1:<port>/` once; a command-line argument changes nothing.
 
-Every request, whatever the method and path, gets HTTP 200 with the plain-text body `Hello, World!` followed by a newline; there is no routing, no request parsing, no error handling, and no Content-Type header.
+`GET /` gets HTTP 200 with the plain-text body `Hello, World!` followed by a newline, or 304 when a conditional request's `If-None-Match` matches the response `ETag`; `HEAD /` is answered from the same route with the same headers and no body, and `OPTIONS /` is answered by Express with 200 and `Allow: GET,HEAD`; every path that matches no route, and every method without one, gets Express's 404 response, and there is no request parsing, no error handling and no middleware.
